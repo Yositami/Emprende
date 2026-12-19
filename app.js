@@ -1,9 +1,32 @@
+// ==========================================
+// CONEXIÓN CON SUPABASE
+// ==========================================
+
+const SUPABASE_URL = "https://rpbnjkqbylqaflgsizah.supabase.co";
+const SUPABASE_KEY = "sb_publishable_cQcuJ76XMWF1hY3mBBCM9Q_pkP7HDT4";
+
+const { createClient } = window.supabase;
+const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ==========================================
+// ELEMENTOS Y ESTADO
+// ==========================================
+
 const workspace = document.querySelector("#workspace");
 const title = document.querySelector("#workspace-title");
 const content = document.querySelector("#workspace-content");
 
+const authPanel = document.querySelector("#auth-panel");
+const appArea = document.querySelector("#app-area");
+const authForm = document.querySelector("#auth-form");
+const authMessage = document.querySelector("#auth-message");
+const authSubmit = document.querySelector("#auth-submit");
+
+let usuario = null;
+let modoAcceso = "login";
 let ultimoCalculo = null;
 let productoEditando = null;
+let productosActuales = [];
 
 const modules = {
   costos: {
@@ -58,45 +81,265 @@ const modules = {
   }
 };
 
-// Obtener productos guardados y adaptar los antiguos
-function obtenerProductos() {
-  const productos = JSON.parse(
-    localStorage.getItem("emprende_productos") || "[]"
-  );
+// ==========================================
+// AUTENTICACIÓN
+// ==========================================
 
-  let huboCambios = false;
+function mostrarMensaje(texto, error = false) {
+  authMessage.textContent = texto;
+  authMessage.classList.toggle("error", error);
+}
 
-  productos.forEach((p, i) => {
-    if (!p.id) {
-      p.id = Date.now() + i;
-      huboCambios = true;
+function cambiarModo(modo) {
+  modoAcceso = modo;
+
+  const registro = modo === "register";
+
+  document.querySelector("#show-login").classList.toggle("active", !registro);
+  document.querySelector("#show-register").classList.toggle("active", registro);
+
+  document.querySelector("#auth-title").textContent =
+    registro ? "Creá tu cuenta" : "¡Qué bueno verte!";
+
+  document.querySelector("#auth-subtitle").textContent =
+    registro
+      ? "Registrate para guardar tu información."
+      : "Ingresá a tu espacio de trabajo.";
+
+  authSubmit.textContent =
+    registro ? "Crear mi cuenta" : "Iniciar sesión";
+
+  document.querySelector("#forgot-password").hidden = registro;
+
+  document.querySelector("#auth-password").autocomplete =
+    registro ? "new-password" : "current-password";
+
+  mostrarMensaje("");
+}
+
+document.querySelector("#show-login").addEventListener("click", () => {
+  cambiarModo("login");
+});
+
+document.querySelector("#show-register").addEventListener("click", () => {
+  cambiarModo("register");
+});
+
+authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const email = document.querySelector("#auth-email").value.trim();
+  const password = document.querySelector("#auth-password").value;
+
+  authSubmit.disabled = true;
+  authSubmit.textContent = "Un momento...";
+  mostrarMensaje("");
+
+  try {
+    if (modoAcceso === "register") {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname
+        }
+      });
+
+      if (error) throw error;
+
+      if (data.session) {
+        mostrarMensaje("¡Cuenta creada! Entrando a Emprende...");
+      } else {
+        mostrarMensaje(
+          "¡Cuenta creada! Revisá tu correo electrónico para confirmar el registro."
+        );
+      }
+    } else {
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) throw error;
     }
+  } catch (error) {
+    mostrarMensaje(error.message || "No se pudo completar la operación.", true);
+  } finally {
+    authSubmit.disabled = false;
+    authSubmit.textContent =
+      modoAcceso === "register" ? "Crear mi cuenta" : "Iniciar sesión";
+  }
+});
 
-    // Adaptación de productos guardados con la versión anterior
-    if (p.materiales === undefined) {
-      p.materiales = Number(p.costo) || 0;
-      p.mano = 0;
-      p.otros = 0;
-      p.recargo = p.costo > 0
-        ? ((p.precio / p.costo) - 1) * 100
-        : 0;
+// Recuperar contraseña
 
-      huboCambios = true;
-    }
-  });
+document.querySelector("#forgot-password").addEventListener("click", async () => {
+  const email = document.querySelector("#auth-email").value.trim();
 
-  if (huboCambios) {
-    localStorage.setItem("emprende_productos", JSON.stringify(productos));
+  if (!email) {
+    mostrarMensaje("Primero ingresá tu correo electrónico.", true);
+    return;
   }
 
-  return productos;
+  try {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+
+    if (error) throw error;
+
+    mostrarMensaje("Te enviamos un correo para recuperar tu contraseña.");
+  } catch (error) {
+    mostrarMensaje(error.message, true);
+  }
+});
+
+// Cerrar sesión
+
+document.querySelector("#logout").addEventListener("click", async () => {
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    alert("No se pudo cerrar la sesión: " + error.message);
+  }
+});
+
+// Detectar sesiones
+
+async function manejarSesion(session) {
+  usuario = session?.user || null;
+
+  if (usuario) {
+    authPanel.hidden = true;
+    appArea.hidden = false;
+    document.querySelector("#logout").hidden = false;
+    document.querySelector("#user-email").textContent = usuario.email || "";
+
+    await cargarProductos();
+  } else {
+    authPanel.hidden = false;
+    appArea.hidden = true;
+    workspace.hidden = true;
+    document.querySelector("#logout").hidden = true;
+    document.querySelector("#user-email").textContent = "";
+
+    productosActuales = [];
+    usuario = null;
+  }
 }
 
-function guardarProductos(productos) {
-  localStorage.setItem("emprende_productos", JSON.stringify(productos));
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  manejarSesion(session);
+});
+
+supabaseClient.auth.getSession().then(({ data, error }) => {
+  if (error) {
+    mostrarMensaje("No se pudo comprobar la sesión: " + error.message, true);
+    return;
+  }
+
+  manejarSesion(data.session);
+});
+
+// ==========================================
+// PRODUCTOS EN LA NUBE
+// ==========================================
+
+// Leer productos antiguos guardados en este navegador
+
+function obtenerProductosLocales() {
+  try {
+    return JSON.parse(
+      localStorage.getItem("emprende_productos") || "[]"
+    );
+  } catch {
+    return [];
+  }
 }
 
-// Evitar que un nombre ingresado se interprete como código HTML
+// Importar productos antiguos a la cuenta, si corresponde
+
+async function importarProductosLocales() {
+  if (!usuario) return;
+
+  const locales = obtenerProductosLocales();
+
+  if (locales.length === 0) return;
+
+  const { data: existentes, error: errorLectura } = await supabaseClient
+    .from("productos")
+    .select("id")
+    .eq("user_id", usuario.id)
+    .limit(1);
+
+  if (errorLectura) {
+    throw errorLectura;
+  }
+
+  // Si la cuenta ya tiene productos, no importar automáticamente.
+  if (existentes.length > 0) return;
+
+  const confirmar = confirm(
+    `Encontré ${locales.length} producto(s) guardado(s) anteriormente ` +
+    `en este navegador.\n\n` +
+    `¿Querés importarlos a tu cuenta de Emprende?`
+  );
+
+  if (!confirmar) return;
+
+  const paraImportar = locales.map(p => ({
+    user_id: usuario.id,
+    nombre: p.nombre || "Producto sin nombre",
+    materiales: Number(p.materiales ?? p.costo) || 0,
+    mano: Number(p.mano) || 0,
+    otros: Number(p.otros) || 0,
+    recargo: Number(p.recargo) || 0,
+    costo: Number(p.costo) || 0,
+    precio: Number(p.precio) || 0,
+    ganancia: Number(p.ganancia) || 0
+  }));
+
+  const { error } = await supabaseClient
+    .from("productos")
+    .insert(paraImportar);
+
+  if (error) {
+    throw error;
+  }
+
+  alert("¡Productos importados correctamente!");
+}
+
+// Cargar productos de la cuenta
+
+async function cargarProductos(ofrecerImportacion = true) {
+  if (!usuario) return;
+
+  try {
+    if (ofrecerImportacion) {
+      await importarProductosLocales();
+    }
+
+    const { data, error } = await supabaseClient
+      .from("productos")
+      .select("*")
+      .eq("user_id", usuario.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    productosActuales = data || [];
+  } catch (error) {
+    console.error(error);
+    alert("No se pudieron cargar los productos: " + error.message);
+    productosActuales = [];
+  }
+}
+
+// ==========================================
+// FUNCIONES GENERALES
+// ==========================================
+
 function escaparHTML(texto) {
   return String(texto).replace(/[&<>"']/g, caracter => ({
     "&": "&amp;",
@@ -107,9 +350,11 @@ function escaparHTML(texto) {
   })[caracter]);
 }
 
-// Abrir módulos
 function abrirModulo(nombre) {
+  if (!usuario) return;
+
   const modulo = modules[nombre];
+  if (!modulo) return;
 
   title.textContent = modulo.title;
   content.innerHTML = modulo.body;
@@ -127,7 +372,10 @@ document.querySelectorAll("[data-module]").forEach(button => {
   });
 });
 
-// Calculadora
+// ==========================================
+// CALCULADORA
+// ==========================================
+
 function iniciarCalculadora() {
   const ids = ["producto", "materiales", "mano", "otros", "recargo"];
 
@@ -137,13 +385,12 @@ function iniciarCalculadora() {
 
   const resultado = document.getElementById("resultado");
   const guardar = document.getElementById("guardar");
-  const guardados = document.getElementById("guardados");
 
   ultimoCalculo = null;
 
   if (productoEditando !== null) {
-    const p = obtenerProductos().find(
-      producto => producto.id === productoEditando
+    const p = productosActuales.find(
+      producto => String(producto.id) === String(productoEditando)
     );
 
     if (p) {
@@ -195,68 +442,87 @@ function iniciarCalculadora() {
     guardar.disabled = false;
   });
 
-  guardar.addEventListener("click", () => {
-    if (!ultimoCalculo) return;
-
-    const productos = obtenerProductos();
-
-    if (productoEditando !== null) {
-      const indice = productos.findIndex(
-        p => p.id === productoEditando
-      );
-
-      if (indice !== -1) {
-        productos[indice] = {
-          ...ultimoCalculo,
-          id: productoEditando
-        };
-      }
-
-      productoEditando = null;
-      guardarProductos(productos);
-      guardar.textContent = "Producto actualizado";
-    } else {
-      productos.push({
-        ...ultimoCalculo,
-        id: Date.now()
-      });
-
-      guardarProductos(productos);
-      guardar.textContent = "Producto guardado";
-    }
+  guardar.addEventListener("click", async () => {
+    if (!ultimoCalculo || !usuario) return;
 
     guardar.disabled = true;
-    ultimoCalculo = null;
-    mostrarGuardados();
+    guardar.textContent = "Guardando...";
+
+    try {
+      let error;
+
+      if (productoEditando !== null) {
+        const respuesta = await supabaseClient
+          .from("productos")
+          .update(ultimoCalculo)
+          .eq("id", productoEditando)
+          .eq("user_id", usuario.id);
+
+        error = respuesta.error;
+      } else {
+        const respuesta = await supabaseClient
+          .from("productos")
+          .insert({
+            ...ultimoCalculo,
+            user_id: usuario.id
+          });
+
+        error = respuesta.error;
+      }
+
+      if (error) throw error;
+
+      productoEditando = null;
+      ultimoCalculo = null;
+
+      await cargarProductos(false);
+
+      guardar.textContent = "Producto guardado";
+      resultado.textContent = "¡Los cambios se guardaron correctamente!";
+
+      mostrarGuardados();
+    } catch (error) {
+      alert("No se pudo guardar el producto: " + error.message);
+      guardar.disabled = false;
+      guardar.textContent =
+        productoEditando !== null ? "Guardar cambios" : "Guardar producto";
+    }
   });
 
   mostrarGuardados();
 }
 
-// Lista dentro de la calculadora
+// ==========================================
+// PRODUCTOS GUARDADOS
+// ==========================================
+
 function mostrarGuardados() {
   const guardados = document.getElementById("guardados");
   if (!guardados) return;
 
-  const productos = obtenerProductos();
-
   guardados.innerHTML = "<h3>Productos guardados</h3>" +
-    productos.map(p => `
-      <p>${escaparHTML(p.nombre)} — $${Number(p.precio).toFixed(2)}</p>
+    productosActuales.map(p => `
+      <p>
+        ${escaparHTML(p.nombre)} —
+        $${Number(p.precio).toFixed(2)}
+      </p>
     `).join("");
 }
 
-// Mostrar catálogo
+// ==========================================
+// CATÁLOGO
+// ==========================================
+
 function mostrarCatalogo() {
   const catalogo = document.getElementById("catalogo");
-  const productos = obtenerProductos();
+  if (!catalogo) return;
 
-  if (productos.length === 0) {
+  if (productosActuales.length === 0) {
     catalogo.textContent = "Todavía no tenés productos guardados.";
     return;
   }
 
-  catalogo.innerHTML = productos.map(p => `
+  catalogo.innerHTML = productosActuales.map(p => `
     <div class="notice">
       <h3>${escaparHTML(p.nombre)}</h3>
       <p>Materiales: $${Number(p.materiales).toFixed(2)}</p>
@@ -267,26 +533,25 @@ function mostrarCatalogo() {
       <p>Precio sugerido: $${Number(p.precio).toFixed(2)}</p>
       <p>Ganancia: $${Number(p.ganancia).toFixed(2)}</p>
 
-      <button data-editar="${p.id}">Editar</button>
-      <button data-eliminar="${p.id}">Eliminar</button>
+      <button data-editar="${escaparHTML(p.id)}">Editar</button>
+      <button data-eliminar="${escaparHTML(p.id)}">Eliminar</button>
     </div>
   `).join("");
 
-  // Botones de edición
   catalogo.querySelectorAll("[data-editar]").forEach(button => {
     button.addEventListener("click", () => {
-      productoEditando = Number(button.dataset.editar);
+      productoEditando = button.dataset.editar;
       abrirModulo("costos");
     });
   });
 
-  // Botones de eliminación
   catalogo.querySelectorAll("[data-eliminar]").forEach(button => {
-    button.addEventListener("click", () => {
-      const id = Number(button.dataset.eliminar);
+    button.addEventListener("click", async () => {
+      const id = button.dataset.eliminar;
 
-      const productos = obtenerProductos();
-      const producto = productos.find(p => p.id === id);
+      const producto = productosActuales.find(
+        p => String(p.id) === String(id)
+      );
 
       if (!producto) return;
 
@@ -294,19 +559,30 @@ function mostrarCatalogo() {
         `¿Seguro que querés eliminar "${producto.nombre}"?`
       );
 
-      if (confirmar) {
-        guardarProductos(productos.filter(p => p.id !== id));
-        mostrarCatalogo();
+      if (!confirmar) return;
+
+      const { error } = await supabaseClient
+        .from("productos")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", usuario.id);
+
+      if (error) {
+        alert("No se pudo eliminar: " + error.message);
+        return;
       }
+
+      await cargarProductos(false);
+      mostrarCatalogo();
     });
   });
 }
 
-// Cerrar herramienta
-const cerrar = document.getElementById("close-workspace");
+// ==========================================
+// CERRAR HERRAMIENTA
+// ==========================================
 
-if (cerrar) {
-  cerrar.addEventListener("click", () => {
-    workspace.hidden = true;
-  });
-}
+document.querySelector("#close-workspace").addEventListener("click", () => {
+  workspace.hidden = true;
+  productoEditando = null;
+});
