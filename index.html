@@ -3,69 +3,152 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#172554">
-  <title>Emprende</title>
+  <meta name="theme-color" content="#173c35">
+  <title>Emprende | Tu negocio, más organizado</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="Emprende inicio"><span class="brand-mark">E</span> emprende</a>
-    <span class="status">Versión inicial</span>
+    <a class="brand" href="#" aria-label="Emprende inicio">
+      <span class="brand-mark">
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M20 29V17M20 21C11 21 9 15 9 10c7 0 11 3 11 11M20 17c0-7 5-11 12-11 0 7-4 12-12 12" />
+          <path d="M13 31h14" />
+        </svg>
+      </span>
+      <span>emprende</span>
+    </a>
+    <div class="topbar-actions">
+      <span id="user-email" class="user-email"></span>
+      <button id="logout" class="logout-button" type="button" hidden>
+        Cerrar sesión
+      </button>
+    </div>
   </header>
 
   <main class="shell">
-    <section class="welcome">
-      <p class="eyebrow">TU ESPACIO DE TRABAJO</p>
-      <h1>Hacé crecer tu emprendimiento.</h1>
-      <p class="intro">Herramientas simples para organizar y gestionar tu negocio.</p>
-    </section>
-
-    <section class="section-heading">
-      <div>
-        <p class="eyebrow">HERRAMIENTAS</p>
-        <h2>¿Qué necesitás hacer?</h2>
+    <section id="auth-panel" class="auth-panel">
+      <div class="auth-intro">
+        <p class="eyebrow">TU ESPACIO, TU EMPRENDIMIENTO</p>
+        <h1>Todo lo que necesitás para hacer crecer tu negocio.</h1>
+        <p class="intro">
+          Organizá tus productos, calculá tus precios y llevá tus datos
+          siempre con vos.
+        </p>
       </div>
-    </section>
 
-    <section class="tools-grid" aria-label="Herramientas disponibles">
-      <button class="tool-card" data-module="costos">
-        <span class="tool-icon">∑</span>
-        <span class="tool-title">Costos y precios</span>
-        <span class="tool-description">Calculá costos, precios y márgenes.</span>
-        <span class="tool-link">Abrir herramienta →</span>
-      </button>
-      <button class="tool-card" data-module="productos">
-        <span class="tool-icon">▦</span>
-        <span class="tool-title">Productos</span>
-        <span class="tool-description">Organizá tu catálogo.</span>
-        <span class="tool-link">Abrir herramienta →</span>
-      </button>
-      <button class="tool-card" data-module="ventas">
-        <span class="tool-icon">↗</span>
-        <span class="tool-title">Ventas</span>
-        <span class="tool-description">Registrá y consultá tus ventas.</span>
-        <span class="tool-link">Próximamente →</span>
-      </button>
-      <button class="tool-card" data-module="pedidos">
-        <span class="tool-icon">☷</span>
-        <span class="tool-title">Pedidos</span>
-        <span class="tool-description">Llevá el seguimiento de pedidos.</span>
-        <span class="tool-link">Próximamente →</span>
-      </button>
-    </section>
-
-    <section id="workspace" class="workspace" hidden aria-live="polite">
-      <div class="workspace-head">
-        <div>
-          <p class="eyebrow">MÓDULO</p>
-          <h2 id="workspace-title">Herramienta</h2>
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <button id="show-login" class="auth-tab active" type="button">
+            Iniciar sesión
+          </button>
+          <button id="show-register" class="auth-tab" type="button">
+            Crear cuenta
+          </button>
         </div>
-        <button id="close-workspace" class="close-button" type="button">Cerrar</button>
+
+        <form id="auth-form">
+          <h2 id="auth-title">¡Qué bueno verte!</h2>
+          <p id="auth-subtitle" class="auth-subtitle">
+            Ingresá a tu espacio de trabajo.
+          </p>
+
+          <label for="auth-email">Correo electrónico</label>
+          <input
+            id="auth-email"
+            type="email"
+            placeholder="tunombre@correo.com"
+            autocomplete="email"
+            required
+          >
+
+          <label for="auth-password">Contraseña</label>
+          <input
+            id="auth-password"
+            type="password"
+            placeholder="Mínimo 6 caracteres"
+            autocomplete="current-password"
+            minlength="6"
+            required
+          >
+
+          <button id="auth-submit" class="primary-button" type="submit">
+            Iniciar sesión
+          </button>
+        </form>
+
+        <button id="forgot-password" class="text-button" type="button">
+          ¿Olvidaste tu contraseña?
+        </button>
+
+        <div id="auth-message" class="message" role="status" aria-live="polite"></div>
       </div>
-      <div id="workspace-content"></div>
     </section>
-    <footer>Emprende · Herramientas para trabajar mejor.</footer>
+
+    <div id="app-area" hidden>
+      <section class="welcome">
+        <p class="eyebrow">TU ESPACIO DE TRABAJO</p>
+        <h1>Hacé crecer tu emprendimiento.</h1>
+        <p class="intro">
+          Herramientas simples para organizar y gestionar tu negocio.
+        </p>
+      </section>
+
+      <section class="section-heading">
+        <div>
+          <p class="eyebrow">HERRAMIENTAS</p>
+          <h2>¿Qué necesitás hacer?</h2>
+        </div>
+      </section>
+
+      <section class="tools-grid" aria-label="Herramientas disponibles">
+        <button class="tool-card" data-module="costos">
+          <span class="tool-icon">∑</span>
+          <span class="tool-title">Costos y precios</span>
+          <span class="tool-description">Calculá costos, precios y márgenes.</span>
+          <span class="tool-link">Abrir herramienta →</span>
+        </button>
+
+        <button class="tool-card" data-module="productos">
+          <span class="tool-icon">▦</span>
+          <span class="tool-title">Productos</span>
+          <span class="tool-description">Organizá tu catálogo.</span>
+          <span class="tool-link">Abrir herramienta →</span>
+        </button>
+
+        <button class="tool-card" data-module="ventas">
+          <span class="tool-icon">↗</span>
+          <span class="tool-title">Ventas</span>
+          <span class="tool-description">Registrá y consultá tus ventas.</span>
+          <span class="tool-link">Próximamente →</span>
+        </button>
+
+        <button class="tool-card" data-module="pedidos">
+          <span class="tool-icon">☷</span>
+          <span class="tool-title">Pedidos</span>
+          <span class="tool-description">Llevá el seguimiento de pedidos.</span>
+          <span class="tool-link">Próximamente →</span>
+        </button>
+      </section>
+
+      <section id="workspace" class="workspace" hidden aria-live="polite">
+        <div class="workspace-head">
+          <div>
+            <p class="eyebrow">MÓDULO</p>
+            <h2 id="workspace-title">Herramienta</h2>
+          </div>
+          <button id="close-workspace" class="close-button" type="button">
+            Cerrar
+          </button>
+        </div>
+        <div id="workspace-content"></div>
+      </section>
+    </div>
+
+    <footer>Emprende · Tu negocio, más organizado.</footer>
   </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
 </html>
