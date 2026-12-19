@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#172554">
+  <title>Emprende</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Emprende inicio"><span class="brand-mark">E</span> emprende</a>
+    <span class="status">Versión inicial</span>
+  </header>
+
+  <main class="shell">
+    <section class="welcome">
+      <p class="eyebrow">TU ESPACIO DE TRABAJO</p>
+      <h1>Hacé crecer tu emprendimiento.</h1>
+      <p class="intro">Herramientas simples para organizar y gestionar tu negocio.</p>
+    </section>
+
+    <section class="section-heading">
+      <div>
+        <p class="eyebrow">HERRAMIENTAS</p>
+        <h2>¿Qué necesitás hacer?</h2>
+      </div>
+    </section>
+
+    <section class="tools-grid" aria-label="Herramientas disponibles">
+      <button class="tool-card" data-module="costos">
+        <span class="tool-icon">∑</span>
+        <span class="tool-title">Costos y precios</span>
+        <span class="tool-description">Calculá costos, precios y márgenes.</span>
+        <span class="tool-link">Abrir herramienta →</span>
+      </button>
+      <button class="tool-card" data-module="productos">
+        <span class="tool-icon">▦</span>
+        <span class="tool-title">Productos</span>
+        <span class="tool-description">Organizá tu catálogo.</span>
+        <span class="tool-link">Abrir herramienta →</span>
+      </button>
+      <button class="tool-card" data-module="ventas">
+        <span class="tool-icon">↗</span>
+        <span class="tool-title">Ventas</span>
+        <span class="tool-description">Registrá y consultá tus ventas.</span>
+        <span class="tool-link">Próximamente →</span>
+      </button>
+      <button class="tool-card" data-module="pedidos">
+        <span class="tool-icon">☷</span>
+        <span class="tool-title">Pedidos</span>
+        <span class="tool-description">Llevá el seguimiento de pedidos.</span>
+        <span class="tool-link">Próximamente →</span>
+      </button>
+    </section>
+
+    <section id="workspace" class="workspace" hidden aria-live="polite">
+      <div class="workspace-head">
+        <div>
+          <p class="eyebrow">MÓDULO</p>
+          <h2 id="workspace-title">Herramienta</h2>
+        </div>
+        <button id="close-workspace" class="close-button" type="button">Cerrar</button>
+      </div>
+      <div id="workspace-content"></div>
+    </section>
+    <footer>Emprende · Herramientas para trabajar mejor.</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
