@@ -1,3 +1,4 @@
+
 // ==========================================
 // CONEXIÓN CON SUPABASE
 // ==========================================
@@ -63,6 +64,35 @@ const modules = {
   productos: {
     title: "Productos",
     body: `
+      <div class="notice">
+        <h3>Agregar producto manualmente</h3>
+        <p>¿Ya tenés definido el precio de venta? Agregalo directamente a tu catálogo.</p>
+
+        <form id="producto-manual-form">
+          <label>Nombre del producto</label>
+          <input
+            id="manual-nombre"
+            type="text"
+            placeholder="Ej. Mate personalizado"
+            required
+          >
+
+          <label>Precio de venta ($)</label>
+          <input
+            id="manual-precio"
+            type="number"
+            min="0.01"
+            step="0.01"
+            placeholder="Ej. 850"
+            required
+          >
+
+          <button type="submit" id="manual-guardar">
+            Agregar producto
+          </button>
+        </form>
+      </div>
+
       <div class="notice">
         <h3>Mi catálogo de productos</h3>
         <div id="catalogo"></div>
@@ -276,7 +306,6 @@ async function importarProductosLocales() {
     throw errorLectura;
   }
 
-  // Si la cuenta ya tiene productos, no importar automáticamente.
   if (existentes.length > 0) return;
 
   const confirmar = confirm(
@@ -361,7 +390,11 @@ function abrirModulo(nombre) {
   workspace.hidden = false;
 
   if (nombre === "costos") iniciarCalculadora();
-  if (nombre === "productos") mostrarCatalogo();
+
+  if (nombre === "productos") {
+    iniciarProductoManual();
+    mostrarCatalogo();
+  }
 
   workspace.scrollIntoView({ behavior: "smooth" });
 }
@@ -510,6 +543,64 @@ function mostrarGuardados() {
 }
 
 // ==========================================
+// AGREGAR PRODUCTO MANUALMENTE
+// ==========================================
+
+function iniciarProductoManual() {
+  const formulario = document.getElementById("producto-manual-form");
+  const boton = document.getElementById("manual-guardar");
+
+  if (!formulario || !boton) return;
+
+  formulario.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (!usuario) return;
+
+    const nombre = document.getElementById("manual-nombre").value.trim();
+    const precio = Number(document.getElementById("manual-precio").value);
+
+    if (!nombre || !Number.isFinite(precio) || precio <= 0) {
+      alert("Ingresá un nombre y un precio válido.");
+      return;
+    }
+
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+
+    try {
+      const { error } = await supabaseClient
+        .from("productos")
+        .insert({
+          user_id: usuario.id,
+          nombre: nombre,
+          materiales: 0,
+          mano: 0,
+          otros: 0,
+          recargo: 0,
+          costo: 0,
+          precio: precio,
+          ganancia: 0
+        });
+
+      if (error) throw error;
+
+      formulario.reset();
+
+      await cargarProductos(false);
+      mostrarCatalogo();
+
+      alert("¡Producto agregado correctamente!");
+    } catch (error) {
+      alert("No se pudo guardar el producto: " + error.message);
+    } finally {
+      boton.disabled = false;
+      boton.textContent = "Agregar producto";
+    }
+  });
+}
+
+// ==========================================
 // CATÁLOGO
 // ==========================================
 
@@ -530,7 +621,7 @@ function mostrarCatalogo() {
       <p>Otros gastos: $${Number(p.otros).toFixed(2)}</p>
       <p>Costo total: $${Number(p.costo).toFixed(2)}</p>
       <p>Recargo: ${Number(p.recargo).toFixed(2)}%</p>
-      <p>Precio sugerido: $${Number(p.precio).toFixed(2)}</p>
+      <p>Precio de venta: $${Number(p.precio).toFixed(2)}</p>
       <p>Ganancia: $${Number(p.ganancia).toFixed(2)}</p>
 
       <button data-editar="${escaparHTML(p.id)}">Editar</button>
@@ -585,4 +676,5 @@ function mostrarCatalogo() {
 document.querySelector("#close-workspace").addEventListener("click", () => {
   workspace.hidden = true;
   productoEditando = null;
+  ultimoCalculo = null;
 });
